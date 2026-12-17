@@ -1,0 +1,34 @@
+# Credenciais abaixo são só para desenvolvimento local; sobrescreva via ambiente.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-notas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-notas}
+      POSTGRES_DB: notas
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d notas"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-notas}:${POSTGRES_PASSWORD:-notas}@postgres:5432/notas
+      PORT: "3000"
+      OUTBOX_RELAY_INTERVAL_MS: "1000"
+      PROVEDOR_SIMULADO: ${PROVEDOR_SIMULADO:-true}
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
